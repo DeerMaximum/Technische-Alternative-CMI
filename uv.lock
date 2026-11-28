@@ -2062,14 +2062,14 @@ wheels = [
 
 [[package]]
 name = "ta-cmi"
-version = "3.7.1"
+version = "3.7.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/eb/32/debad4a3c6b5c3d168ef34ac6fff29c8bc956b68a8dc24798e8ad9c16ac7/ta_cmi-3.7.1.tar.gz", hash = "sha256:a5d5d6272fc0dc6cf100a151abd32a9ef3cb942180a91461fdcbb2a1d7a391e4", size = 18250, upload-time = "2026-08-13T13:51:04.904Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/89/d9/1c9d184bc295d6a5354f4d767f87e81f8b8f416562420008aec5c6c2ba69/ta_cmi-3.7.2.tar.gz", hash = "sha256:6059fd7b021818d63978217eb48fa21acc5a6a66843ab1c2a5bedc21102c02a6", size = 18833, upload-time = "2026-11-28T12:03:28.241Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/05/06/dac3526eb7cd657f7f0c65faabbf3fdef4be2fd8eee54a3439aaf04c96e7/ta_cmi-3.7.1-py3-none-any.whl", hash = "sha256:26824108a8107cd78862f018b6f619fbe03374d2a9b14f8b745efd9c805dc5a1", size = 14049, upload-time = "2026-08-13T13:51:04.075Z" },
+    { url = "https://files.pythonhosted.org/packages/af/59/afd87a454786c075be4cc751e7e4cb8b4c80ffee578a2284b769585c8fe7/ta_cmi-3.7.2-py3-none-any.whl", hash = "sha256:eb53f292b743c91e3b82608e4c178157cdbc0bf54e94586915f1ee58b1d45283", size = 14471, upload-time = "2026-11-28T12:03:26.936Z" },
 ]
 
 [[package]]
@@ -2096,7 +2096,7 @@ lint = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "ta-cmi", specifier = "==3.7.1" }]
+requires-dist = [{ name = "ta-cmi", specifier = "==3.7.2" }]
 
 [package.metadata.requires-dev]
 dev = [
