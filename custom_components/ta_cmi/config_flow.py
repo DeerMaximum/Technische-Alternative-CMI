@@ -221,6 +221,11 @@ class ConfigFlow(ConfigFlow, domain=DOMAIN):
             except RateLimitError:
                 errors["base"] = "rate_limit"
                 break
+            except TimeoutError as err:
+                _LOGGER.warning(
+                    "Fetching device (%s) timed out, skipping it: %s", dev.id, err
+                )
+                errors["base"] = "device_error"
             except Exception as err:  # ruff: ignore[blind-except]
                 _LOGGER.exception("Unexpected exception: %s", err)
                 errors["base"] = "unknown"
