@@ -7,6 +7,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+import voluptuous as vol
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
@@ -491,6 +492,38 @@ async def test_step_device_rate_limit_error(hass: HomeAssistant) -> None:
     assert result["type"] == FlowResultType.FORM
     assert result["step_id"] == "devices"
     assert result["errors"] == {"base": "rate_limit"}
+
+
+@pytest.mark.asyncio
+async def test_step_device_timeout_skips_device(hass: HomeAssistant) -> None:
+    """Test the device step with a device that times out and gets skipped."""
+
+    dummy_device: Device = Device("2", DUMMY_API)
+    dummy_device2: Device = Device("3", DUMMY_API)
+
+    DATA_OVERRIDE = {"allDevices": [dummy_device, dummy_device2]}
+
+    with patch.object(ConfigFlow, "override_data", DATA_OVERRIDE), patch(
+        "ta_cmi.cmi_api.CMIAPI._make_request_get",
+        side_effect=[
+            TimeoutError(),
+            DUMMY_DEVICE_API_DATA,
+            DUMMY_DEVICE_API_DATA,
+        ],
+    ), patch("custom_components.ta_cmi.clock.sleep", wraps=sleep_mock):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": "devices"},
+        )
+
+        assert result["type"] == FlowResultType.FORM
+        assert result["step_id"] == "devices"
+        assert result["errors"] == {"base": "device_error"}
+
+        devices: dict[str, str] = (
+            result["data_schema"].schema[vol.Required(CONF_DEVICES)].options
+        )
+        assert list(devices) == [dummy_device2.id]
 
 
 @pytest.mark.asyncio
