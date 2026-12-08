@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import time
+from asyncio import timeout
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
 
-from async_timeout import timeout
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
