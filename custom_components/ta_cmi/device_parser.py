@@ -36,7 +36,7 @@ class DeviceParser:
         data: dict[str, Any] = {
             TYPE_BINARY: {},
             TYPE_SENSOR: {},
-            CONF_API_VERSION: self.device.api_version,
+            CONF_API_VERSION: str(self.device.api_version),
             DEVICE_TYPE: self.device.get_device_type(),
         }
 
