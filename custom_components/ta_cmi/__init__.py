@@ -9,8 +9,16 @@ from types import SimpleNamespace
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.const import (
+    CONF_API_VERSION,
+    CONF_HOST,
+    CONF_PASSWORD,
+    CONF_USERNAME,
+    Platform,
+)
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from ta_cmi import CMIAPI, ApiError, Device, InvalidCredentialsError, RateLimitError
@@ -21,6 +29,7 @@ from .const import (
     CONF_DEVICE_TYPE,
     CONF_SCAN_INTERVAL,
     DEVICE_DELAY,
+    DEVICE_TYPE,
     DOMAIN,
     SCAN_INTERVAL,
     _LOGGER,
@@ -48,6 +57,64 @@ async def custom_sleep(delay: int) -> None:
         await clock.sleep(delay - elapsed)
 
 
+@callback
+def _async_migrate_and_register_devices(
+    hass: HomeAssistant, entry: ConfigEntry, coordinator: CMIDataUpdateCoordinator
+) -> None:
+    """Migrate legacy device identifiers to (DOMAIN, host, device_id) and register devices."""
+    device_registry = dr.async_get(hass)
+    entity_registry = er.async_get(hass)
+
+    for device_id in coordinator.data:
+        host: str = coordinator.data[device_id][CONF_HOST]
+        new_identifier = (DOMAIN, host, device_id)
+
+        old_device = device_registry.async_get_device_by_identifier(
+            (DOMAIN, device_id), entry.entry_id
+        )
+        new_device = device_registry.async_get_device_by_identifier(
+            new_identifier, entry.entry_id
+        )
+
+        if old_device is not None and (new_device is None or new_device.id == old_device.id):
+            # Normal migration (upgrade from <= 1.12.1): replace the identifier in
+            # place so the existing device keeps its custom name, area and labels.
+            _LOGGER.info("Migrating device identifiers for device %s.", device_id)
+            device_registry.async_update_device(
+                old_device.id, new_identifiers={new_identifier}
+            )
+        elif old_device is not None and new_device is not None:
+            # Duplicate left behind by the broken migration in 1.12.2 - 1.13.3:
+            # the new device holds the entities, the old one the customizations.
+            if er.async_entries_for_device(
+                entity_registry, old_device.id, include_disabled_entities=True
+            ):
+                _LOGGER.warning(
+                    "Not removing duplicate device %s: it still has entities.", old_device.id
+                )
+            else:
+                updates: dict[str, Any] = {}
+                if old_device.name_by_user and new_device.name_by_user is None:
+                    updates["name_by_user"] = old_device.name_by_user
+                if old_device.area_id and new_device.area_id is None:
+                    updates["area_id"] = old_device.area_id
+                if old_device.labels and not old_device.labels.issubset(new_device.labels):
+                    updates["labels"] = old_device.labels | new_device.labels
+                if updates:
+                    device_registry.async_update_device(new_device.id, **updates)
+                device_registry.async_remove_device(old_device.id)
+
+        device_registry.async_get_or_create(
+            config_entry_id=entry.entry_id,
+            identifiers={new_identifier},
+            manufacturer="Technische Alternative",
+            name=coordinator.data[device_id][DEVICE_TYPE],
+            model=coordinator.data[device_id][DEVICE_TYPE],
+            sw_version=str(coordinator.data[device_id][CONF_API_VERSION]),
+            configuration_url=host,
+        )
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up platform from a ConfigEntry."""
     host: str = entry.data.get(CONF_HOST, "")
@@ -70,6 +137,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+
+    _async_migrate_and_register_devices(hass, entry, coordinator)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 

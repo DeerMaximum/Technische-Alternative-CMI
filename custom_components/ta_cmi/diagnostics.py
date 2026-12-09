@@ -45,12 +45,16 @@ def _async_get_diagnostics(
     }
 
     if device:
-        device_id = next(iter(device.identifiers))[1]
-        data |= _async_device_as_dict(hass, device_registry, coordinator, device_id)
+        device_id = next(iter(device.identifiers))[-1]
+        data |= _async_device_as_dict(
+            hass, device_registry, coordinator, entry.entry_id, device_id
+        )
     else:
         data.update(
             devices=[
-                _async_device_as_dict(hass, device_registry, coordinator, device_id)
+                _async_device_as_dict(
+                    hass, device_registry, coordinator, entry.entry_id, device_id
+                )
                 for device_id in coordinator.data
             ]
         )
@@ -63,11 +67,14 @@ def _async_device_as_dict(
     hass: HomeAssistant,
     device_registry: DeviceRegistry,
     coordinator: CMIDataUpdateCoordinator,
+    entry_id: str,
     device_id: str,
 ) -> dict[str, Any]:
     """Represent a device as a dictionary."""
 
-    device = device_registry.async_get_device(identifiers={(DOMAIN, device_id)})
+    device = device_registry.async_get_device_by_identifier(
+        (DOMAIN, coordinator.data[device_id][CONF_HOST], device_id), entry_id
+    )
 
     last_state = deepcopy(coordinator.data[device_id])
     remove_channel_from_dict(last_state)
