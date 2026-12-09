@@ -9,23 +9,17 @@ from homeassistant.components.binary_sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
-    ATTR_IDENTIFIERS,
-    ATTR_MANUFACTURER,
-    ATTR_MODEL,
-    ATTR_NAME,
-    ATTR_SW_VERSION,
     CONF_API_VERSION,
     CONF_HOST,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from ta_cmi import ChannelType
 
 from . import CMIDataUpdateCoordinator
-from .const import DEVICE_TYPE, DOMAIN, NEW_UID, TYPE_BINARY, _LOGGER
+from .const import DEVICE_TYPE, DOMAIN, NEW_UID, TYPE_BINARY
 
 
 async def async_setup_entry(
@@ -43,8 +37,6 @@ async def async_setup_entry(
     if config_entry.data.get(NEW_UID, False):
         entry_id = config_entry.entry_id
 
-    device_registry = dr.async_get(hass)
-
     for ent in coordinator.data:
         for channel_type in ChannelType:
             if coordinator.data[ent][TYPE_BINARY].get(channel_type.name, None) is None:
@@ -58,20 +50,6 @@ async def async_setup_entry(
                 )
 
                 entities.append(channel)
-
-        if dev := device_registry.async_get_device_by_identifier((DOMAIN, ent), entry_id):
-            _LOGGER.info("Updating device identifiers.")
-            device_registry.async_update_device(dev.id, new_identifiers={(DOMAIN, coordinator.data[ent][CONF_HOST], ent)})
-
-        device_registry.async_get_or_create(
-            config_entry_id=config_entry.entry_id,
-            identifiers={(DOMAIN, coordinator.data[ent][CONF_HOST], ent)},
-            manufacturer="Technische Alternative",
-            name=coordinator.data[ent][DEVICE_TYPE],
-            model=coordinator.data[ent][DEVICE_TYPE],
-            sw_version=str(coordinator.data[ent][CONF_API_VERSION]),
-            configuration_url=coordinator.data[ent][CONF_HOST],
-        )
 
     async_add_entities(entities)
 
@@ -130,13 +108,13 @@ class DeviceChannelBinary(CoordinatorEntity, BinarySensorEntity):
         device_api_type: str = str(self._coordinator.data[self._node_id][CONF_API_VERSION])
         device_name: str = self._coordinator.data[self._node_id][DEVICE_TYPE]
 
-        return {
-            ATTR_NAME: device_name,
-            ATTR_IDENTIFIERS: {self._device_id},
-            ATTR_MANUFACTURER: "Technische Alternative",
-            ATTR_MODEL: device_name,
-            ATTR_SW_VERSION: device_api_type,
-        }
+        return DeviceInfo(
+            name=device_name,
+            identifiers={self._device_id},
+            manufacturer="Technische Alternative",
+            model=device_name,
+            sw_version=device_api_type,
+        )
 
     @property
     def device_class(self) -> BinarySensorDeviceClass | None:
